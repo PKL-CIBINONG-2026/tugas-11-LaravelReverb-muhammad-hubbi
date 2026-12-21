@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -13,19 +14,17 @@ class AuthController extends Controller
         return view('Login');
     }
 
-    public function Login(Request $request)
+    public function login(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'email' => 'required|string|email|exists:users,email',
+            'email' => 'required|string|email',
             'password' => 'required|string',
-        ], [
-            'email.exists' => 'Email tidak ditemukan',
         ]);
 
         if (Auth::attempt($data)) {
             $request->session()->regenerate();
 
-            return redirect('/agent/inbox');
+            return redirect()->intended('/agent/inbox');
         }
 
         return back()->withErrors([

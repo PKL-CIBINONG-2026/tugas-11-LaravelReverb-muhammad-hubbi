@@ -1,25 +1,55 @@
 <!doctype html>
 <html lang="id">
+
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Chat Panti Asuhan Sukaasih</title>
+    <title>Chat CS</title>
     @vite(['resources/css/app.css', 'resources/js/chat.js'])
 </head>
-<body class="min-h-screen bg-amber-50 p-4 text-slate-900 sm:p-8">
-    <main class="mx-auto max-w-3xl">
-        <h1 class="mb-6 text-3xl font-bold">Panti Asuhan Sukaasih</h1>
-        <section id="chat" class="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-lg" aria-live="polite">
-            <header class="bg-amber-700 p-5 text-white"><h2 class="text-xl font-semibold">Layanan Chat</h2><p id="connection" class="text-sm">Menghubungkan…</p></header>
-            <div id="registration" class="p-5">
-                <label for="guest-name" class="mb-2 block font-medium">Nama Anda</label>
-                <div class="flex gap-2"><input id="guest-name" maxlength="100" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2" autocomplete="name"><button id="start-chat" class="rounded-lg bg-amber-700 px-4 py-2 font-semibold text-white">Mulai chat</button></div>
-            </div>
-            <ol id="messages" class="hidden h-96 space-y-3 overflow-y-auto p-5"></ol>
-            <form id="composer" class="hidden flex gap-2 border-t p-4"><label for="message-body" class="sr-only">Pesan</label><input id="message-body" maxlength="2000" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2" placeholder="Tulis pesan…"><button class="rounded-lg bg-amber-700 px-4 py-2 font-semibold text-white">Kirim</button></form>
-            <div id="closed" class="hidden border-t p-5"><p>Percakapan telah ditutup.</p><button id="new-chat" class="mt-3 rounded-lg bg-amber-700 px-4 py-2 text-white">Mulai percakapan baru</button></div>
+
+<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+    <main class="mx-auto flex min-h-screen max-w-3xl flex-col px-4 py-8 sm:px-6 sm:py-12">
+        <h1 class="mb-6 text-2xl font-semibold tracking-tight">Chat Customer Service</h1>
+        <section
+            class="flex min-h-[70vh] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <header class="border-b border-slate-200 px-5 py-4 sm:px-6">
+                <h2 class="text-lg font-semibold">Chat dengan CS</h2>
+                <p id="connection" class="mt-1 text-sm text-slate-500">Realtime dengan Reverb</p>
+            </header>
+            @if (!$conversation)
+                <form method="post" action="{{ route('chat.start') }}"
+                    class="flex flex-1 flex-col justify-center gap-3 p-5 sm:p-6">@csrf
+                    <label for="name" class="text-sm font-medium">Nama Anda</label>
+                    <input id="name" name="name" maxlength="100" required placeholder="Nama Anda"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
+                    <button
+                        class="self-start rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-700">Mulai
+                        chat</button>
+                </form>
+            @else
+                <ol id="messages" class="flex flex-1 flex-col gap-3 overflow-y-auto p-5 sm:p-6">
+                    @foreach ($conversation->messages as $message)
+                        <li data-message-id="{{ $message->uuid }}" class="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-4 py-3 text-sm {{ $message->sender_type === 'guest' ? 'self-end bg-amber-100' : 'self-start bg-slate-100' }}">{{ $message->body }}</li>
+                    @endforeach
+                </ol>
+                <form method="post" action="{{ route('chat.send') }}"
+                    class="flex flex-wrap items-end gap-3 border-t border-slate-200 p-4 sm:p-5">@csrf<input
+                        type="hidden" name="conversation" value="{{ $conversation->uuid }}">
+                    <div class="min-w-[12rem] flex-1"><label for="body"
+                            class="mb-1.5 block text-sm font-medium">Pesan</label><input id="body" name="body"
+                            maxlength="2000" required placeholder="Tulis pesan…"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
+                    </div><button
+                        class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-700">Kirim</button>
+                </form>
+                <script>
+                    window.chatConversation = @json($conversation->uuid);
+                </script>
+            @endif
         </section>
     </main>
 </body>
+
 </html>

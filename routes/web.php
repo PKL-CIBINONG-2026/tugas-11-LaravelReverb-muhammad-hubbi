@@ -1,15 +1,27 @@
 <?php
 
+use App\Http\Controllers\AgentChatController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\GuestChatController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::get('/', [GuestChatController::class, 'show'])->name('chat');
+Route::post('/chat/start', [GuestChatController::class, 'start'])->name('chat.start');
+Route::post('/chat/send', [GuestChatController::class, 'send'])->name('chat.send');
 
-Route::get('/agent/inbox', fn () => view('agent-dashboard'))->middleware(['auth']);
+Route::get('/agent/inbox', [AgentChatController::class, 'index'])->middleware('auth')->name('agent.inbox');
+Route::get('/agent/conversations/{uuid}', [AgentChatController::class, 'show'])->middleware('auth')->name('agent.conversation');
+Route::post('/agent/conversations/{uuid}/send', [AgentChatController::class, 'send'])->middleware('auth')->name('agent.send');
+Route::post('/agent/conversations/{uuid}/close', [AgentChatController::class, 'close'])->middleware('auth')->name('agent.close');
+Route::post('/logout', function (Request $request) {
+    Auth::logout();
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
 
-Route::get('/login', [AuthController::class, 'showLogin'])->name('login.get');
-Route::post('/login', [AuthController::class, 'Login'])->name('login.post');
+    return redirect('/login');
+})->middleware('auth')->name('logout');
 
-Route::get('/sanctum/csrf-cookie', fn () => response()->noContent());
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.post');

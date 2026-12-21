@@ -8,11 +8,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Conversation extends Model
 {
-    protected $fillable = ['uuid', 'guest_identity_id', 'assigned_agent_id', 'status', 'assigned_at', 'started_at', 'closed_at', 'closed_by', 'close_reason'];
+    protected $fillable = ['uuid', 'guest_identity_id', 'status', 'started_at', 'closed_at'];
 
     protected function casts(): array
     {
-        return ['assigned_at' => 'datetime', 'started_at' => 'datetime', 'closed_at' => 'datetime'];
+        return [
+            'started_at' => 'datetime',
+            'closed_at' => 'datetime'
+        ];
     }
 
     public function guestIdentity(): BelongsTo
@@ -20,23 +23,8 @@ class Conversation extends Model
         return $this->belongsTo(GuestIdentity::class);
     }
 
-    public function assignedAgent(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'assigned_agent_id');
-    }
-
-    public function closedBy(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'closed_by');
-    }
-
     public function messages(): HasMany
     {
         return $this->hasMany(Message::class);
-    }
-
-    public function assignments(): HasMany
-    {
-        return $this->hasMany(ConversationAssignment::class);
     }
 }

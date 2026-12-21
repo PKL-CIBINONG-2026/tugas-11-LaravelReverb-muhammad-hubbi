@@ -23,9 +23,4 @@ class GuestIdentity extends Model
     {
         return $this->hasMany(Conversation::class);
     }
-
-    public function blockingRecords(): HasMany
-    {
-        return $this->hasMany(BlockedGuest::class);
-    }
 }
