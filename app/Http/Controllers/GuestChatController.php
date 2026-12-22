@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\MessageSent;
+use App\Models\AutoReply;
 use App\Models\GuestIdentity;
 use App\Models\GuestSession;
 use Illuminate\Http\RedirectResponse;
@@ -26,7 +27,10 @@ class GuestChatController extends Controller
     public function start(Request $request): RedirectResponse
     {
         $data = $request->validate(['name' => ['required', 'string', 'min:2', 'max:100']]);
-        $guest = GuestIdentity::query()->create(['uuid' => (string) Str::uuid(), 'guest_name' => $data['name']]);
+        $guest = GuestIdentity::query()->create([
+            'uuid' => (string) Str::uuid(),
+            'guest_name' => $data['name'],
+        ]);
         $token = Str::random(64);
         $guest->sessions()->create(['token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(30)]);
         $conversation = $guest->conversations()->create(['uuid' => (string) Str::uuid(), 'status' => 'open', 'started_at' => now()]);
@@ -50,7 +54,29 @@ class GuestChatController extends Controller
             'sequence' => ((int) $conversation->messages()->max('sequence')) + 1,
             'body' => $data['body'],
         ]);
+
         MessageSent::dispatch($message);
+        $normalizedMessage = mb_strtolower(trim($message));
+
+        $autoReply = AutoReply::query()
+            ->where('is_active', true)
+            ->whereHas('keywords', function ($query) use ($normalizedMessage): void {
+                $query->whereRaw('? LIKE CONCAT("%", keyword, "%")', [$normalizedMessage]);
+            })
+            ->orderByDesc('priority')
+            ->first();
+
+        if ($autoReply !== null) {
+            $sequence = (int) $conversation->messages()->max('sequence');
+            $replyMessage = $conversation->messages()->create([
+                'uuid' => (string) Str::uuid(),
+                'sender_type' => 'bot',
+                'sequence' => ++$sequence,
+                'body' => $autoReply->response,
+            ]);
+
+            MessageSent::dispatch($replyMessage);
+        }
 
         return redirect()->route('chat');
     }

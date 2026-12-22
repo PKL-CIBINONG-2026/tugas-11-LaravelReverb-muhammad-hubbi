@@ -13,5 +13,8 @@ class DatabaseSeeder extends Seeder
             ['email' => 'agent@sukaasih.test'],
             ['name' => 'Agent CS', 'password' => bcrypt('password')],
         );
+
+        $this->call(AutoReplySeeder::class);
+
     }
 }

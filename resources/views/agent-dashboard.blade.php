@@ -30,8 +30,7 @@
                 <p class="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Menu</p>
                 <nav class="flex gap-1 lg:flex-col" aria-label="Navigasi dashboard">
                     <a href="{{ route('agent.inbox') }}" class="rounded-lg bg-slate-100 px-3 py-2.5 text-sm font-medium text-slate-900">Inbox</a>
-                    <span class="rounded-lg px-3 py-2.5 text-sm text-slate-500">Semua percakapan</span>
-                    <span class="rounded-lg px-3 py-2.5 text-sm text-slate-500">Bantuan</span>
+                    <a href="{{ route('agent.auto-replies') }}" class="rounded-lg px-3 py-2.5 text-sm text-slate-500 hover:bg-slate-100">Auto-reply</a>
                 </nav>
                 <section class="mt-5 overflow-hidden rounded-lg border border-slate-200">
                 <h2 class="border-b border-slate-200 px-3 py-3 text-sm font-semibold">Percakapan</h2>
@@ -48,13 +47,14 @@
                 </ul>
                 </section>
             </aside>
-            <section class="flex min-h-[70vh] min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <section class="flex h-[calc(100vh-9rem)] min-h-[32rem] min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 @if (isset($conversation))
                     <h2 class="border-b border-slate-200 px-5 py-4 text-lg font-semibold">Chat dengan {{ $conversation->guestIdentity->guest_name }}</h2>
-                    <ol id="agent-messages" class="flex flex-1 flex-col gap-3 overflow-y-auto p-5">
+                    <ol id="agent-messages" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5">
                         @foreach ($conversation->messages as $message)
-                            <li data-message-id="{{ $message->uuid }}" class="max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-xl bg-slate-100 px-4 py-3 text-sm">
-                                {{ $message->sender_type }}: {{ $message->body }}
+                            @php($isGuest = $message->sender_type === 'guest')
+                            @php($isBot = $message->sender_type === 'bot')
+                            <li data-message-id="{{ $message->uuid }}" class="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-4 py-3 text-sm {{ $isGuest ? 'self-start bg-amber-100' : ($isBot ? 'self-end bg-violet-100 text-violet-900' : 'self-end bg-slate-100 text-slate-800') }}"><span class="mb-1 block text-xs text-slate-500">{{ $isGuest ? $conversation->guestIdentity->guest_name : ($isBot ? 'Bot' : 'CS') }}</span><span>{{ trim($message->body) }}</span>
                             </li>
                         @endforeach
                     </ol>

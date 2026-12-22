@@ -13,7 +13,7 @@
     <main class="mx-auto flex min-h-screen max-w-3xl flex-col px-4 py-8 sm:px-6 sm:py-12">
         <h1 class="mb-6 text-2xl font-semibold tracking-tight">Chat Customer Service</h1>
         <section
-            class="flex min-h-[70vh] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            class="flex h-[70vh] min-h-[32rem] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <header class="border-b border-slate-200 px-5 py-4 sm:px-6">
                 <h2 class="text-lg font-semibold">Chat dengan CS</h2>
                 <p id="connection" class="mt-1 text-sm text-slate-500">Realtime dengan Reverb</p>
@@ -29,9 +29,10 @@
                         chat</button>
                 </form>
             @else
-                <ol id="messages" class="flex flex-1 flex-col gap-3 overflow-y-auto p-5 sm:p-6">
+                <ol id="messages" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5 sm:p-6">
                     @foreach ($conversation->messages as $message)
-                        <li data-message-id="{{ $message->uuid }}" class="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-4 py-3 text-sm {{ $message->sender_type === 'guest' ? 'self-end bg-amber-100' : 'self-start bg-slate-100' }}">{{ $message->body }}</li>
+                        @php($isBot = $message->sender_type === 'bot')
+                        <li data-message-id="{{ $message->uuid }}" class="w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-4 py-3 text-sm {{ $message->sender_type === 'guest' ? 'self-end bg-amber-100' : ($isBot ? 'self-start bg-slate-100 text-slate-800' : 'self-start bg-slate-100') }}">@if ($isBot)<span class="mb-1 block text-xs text-slate-500">Bot</span>@endif<span>{{ $message->body }}</span></li>
                     @endforeach
                 </ol>
                 <form method="post" action="{{ route('chat.send') }}"

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AgentChatController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AutoReplyController;
 use App\Http\Controllers\GuestChatController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,6 +16,10 @@ Route::get('/agent/inbox', [AgentChatController::class, 'index'])->middleware('a
 Route::get('/agent/conversations/{uuid}', [AgentChatController::class, 'show'])->middleware('auth')->name('agent.conversation');
 Route::post('/agent/conversations/{uuid}/send', [AgentChatController::class, 'send'])->middleware('auth')->name('agent.send');
 Route::post('/agent/conversations/{uuid}/close', [AgentChatController::class, 'close'])->middleware('auth')->name('agent.close');
+Route::get('/agent/auto-replies', [AutoReplyController::class, 'index'])->middleware('auth')->name('agent.auto-replies');
+Route::post('/agent/auto-replies', [AutoReplyController::class, 'store'])->middleware('auth')->name('agent.auto-replies.store');
+Route::put('/agent/auto-replies/{autoReply}', [AutoReplyController::class, 'update'])->middleware('auth')->name('agent.auto-replies.update');
+Route::delete('/agent/auto-replies/{autoReply}', [AutoReplyController::class, 'destroy'])->middleware('auth')->name('agent.auto-replies.destroy');
 Route::post('/logout', function (Request $request) {
     Auth::logout();
     $request->session()->invalidate();

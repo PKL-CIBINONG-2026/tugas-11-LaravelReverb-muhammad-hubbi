@@ -10,8 +10,19 @@ if (window.chatConversation && list) {
 
         const item = document.createElement('li');
         item.dataset.messageId = message.id;
-        item.className = `w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-4 py-3 text-sm ${message.sender_type === 'guest' ? 'self-end bg-amber-100' : 'self-start bg-slate-100'}`;
-        item.textContent = message.body;
+        const isBot = message.sender_type === 'bot';
+        item.className = `w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-4 py-3 text-sm ${message.sender_type === 'guest' ? 'self-end bg-amber-100' : 'self-start bg-slate-100 text-slate-800'}`;
+
+        if (isBot) {
+            const label = document.createElement('span');
+            label.className = 'mb-1 block text-xs leading-none text-slate-500';
+            label.textContent = 'Bot';
+            item.append(label);
+        }
+
+        const body = document.createElement('span');
+        body.textContent = message.body;
+        item.append(body);
 
         list.append(item);
         list.scrollTop = list.scrollHeight;

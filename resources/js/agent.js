@@ -47,8 +47,15 @@ if (currentConversation && list) {
         if (message.sender_type === 'guest') showNotification(message);
         const item = document.createElement('li');
         item.dataset.messageId = message.id;
-        item.className = 'rounded bg-slate-100 p-3';
-        item.textContent = `${message.sender_type}: ${message.body}`;
+         const isGuest = message.sender_type === 'guest';
+         const isBot = message.sender_type === 'bot';
+         item.className = `w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-4 py-3 text-sm ${isGuest ? 'self-start bg-amber-100' : (isBot ? 'self-end bg-violet-100 text-violet-900' : 'self-end bg-slate-100 text-slate-800')}`;
+         const sender = document.createElement('span');
+         sender.className = 'mb-1 block text-xs text-slate-500';
+         sender.textContent = isGuest ? 'Tamu' : (isBot ? 'Bot' : 'CS');
+         const body = document.createElement('span');
+         body.textContent = message.body.trim();
+         item.append(sender, body);
         list.append(item);
         list.scrollTop = list.scrollHeight;
     });

@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\AutoReply;
 use App\Models\GuestIdentity;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -27,6 +29,47 @@ test('guest can send message and its page shows conversation', function (): void
 
     $this->withCookie('sukaasih_guest', $token)->post('/chat/send', ['body' => 'Halo CS', 'conversation' => $conversation->uuid])->assertRedirect('/');
     $this->assertDatabaseHas('messages', ['conversation_id' => $conversation->id, 'body' => 'Halo CS', 'sender_type' => 'guest']);
+});
+
+test('guest messages receive active exact and contains auto replies', function (): void {
+    $guest = GuestIdentity::query()->create(['uuid' => (string) Str::uuid(), 'guest_name' => 'Ayu']);
+    $conversation = $guest->conversations()->create(['uuid' => (string) Str::uuid(), 'status' => 'open', 'started_at' => now()]);
+    $token = Str::random(64);
+    $guest->sessions()->create(['token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay()]);
+
+    AutoReply::query()->create(['response' => 'Jawaban contains', 'priority' => 0])->keywords()->create(['keyword' => 'bantuan']);
+    AutoReply::query()->create(['response' => 'Tidak aktif', 'is_active' => false])->keywords()->create(['keyword' => 'nonaktif']);
+
+    $this->withCookie('sukaasih_guest', $token)->post('/chat/send', [
+        'body' => 'Saya butuh bantuan dan nonaktif',
+        'conversation' => $conversation->uuid,
+    ])->assertRedirect('/');
+
+    $this->assertDatabaseHas('messages', ['conversation_id' => $conversation->id, 'body' => 'Jawaban contains', 'sender_type' => 'bot']);
+    $this->assertDatabaseMissing('messages', ['conversation_id' => $conversation->id, 'body' => 'Tidak aktif', 'sender_type' => 'bot']);
+
+    $this->withCookie('sukaasih_guest', $token)->post('/chat/send', [
+        'body' => 'Alamatnya dimana mas?',
+        'conversation' => $conversation->uuid,
+    ])->assertRedirect('/');
+    $this->assertDatabaseCount('messages', 3);
+});
+
+test('find reply selects one highest-priority match when multiple keywords match', function (): void {
+    AutoReply::query()->create(['response' => 'Alamat dan jam', 'priority' => 10])
+        ->keywords()->create(['keyword' => ' AlAmAt ']);
+    AutoReply::query()->create(['response' => 'Lokasi', 'priority' => 20])
+        ->keywords()->create(['keyword' => 'dimana']);
+
+    expect(AutoReply::findReply('Alamatnya dimana mas?')?->response)->toBe('Lokasi');
+});
+
+test('auto reply keywords cannot be reused by a different reply', function (): void {
+    $firstReply = AutoReply::query()->create(['response' => 'Pertama']);
+    $secondReply = AutoReply::query()->create(['response' => 'Kedua']);
+    $firstReply->keywords()->create(['keyword' => 'halo']);
+
+    expect(fn () => $secondReply->keywords()->create(['keyword' => 'halo']))->toThrow(UniqueConstraintViolationException::class);
 });
 
 test('agent logs in and replies with a normal web form', function (): void {
