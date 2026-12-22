@@ -52,5 +52,25 @@ if (-not $SkipBuild) {
     Invoke-CheckedCommand 'npm' @('run', 'build')
 }
 
-Write-Host 'Starting Laravel development server and Vite. Press Ctrl+C to stop.'
-Invoke-CheckedCommand 'composer' @('run', 'dev')
+Write-Host 'Starting Laravel development server, Vite, Reverb, queue worker, and scheduler. Press Ctrl+C to stop.'
+
+$processes = @()
+try {
+    $processes += Start-Process -FilePath 'php' -ArgumentList @('artisan', 'serve') -WorkingDirectory $ProjectRoot -PassThru -NoNewWindow
+    $processes += Start-Process -FilePath 'php' -ArgumentList @('artisan', 'reverb:start') -WorkingDirectory $ProjectRoot -PassThru -NoNewWindow
+    $processes += Start-Process -FilePath 'php' -ArgumentList @('artisan', 'queue:work', '--tries=3', '--timeout=60') -WorkingDirectory $ProjectRoot -PassThru -NoNewWindow
+    $processes += Start-Process -FilePath 'php' -ArgumentList @('artisan', 'schedule:work') -WorkingDirectory $ProjectRoot -PassThru -NoNewWindow
+    $processes += Start-Process -FilePath 'npm' -ArgumentList @('run', 'dev') -WorkingDirectory $ProjectRoot -PassThru -NoNewWindow
+
+    while ($processes.Where({ -not $_.HasExited }).Count -eq $processes.Count) {
+        Start-Sleep -Seconds 1
+    }
+
+    throw 'One of the development processes stopped. Check the output above.'
+} finally {
+    foreach ($process in $processes) {
+        if (-not $process.HasExited) {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+        }
+    }
+}

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\MessageSent;
+use App\Events\ConversationStarted;
 use App\Models\AutoReply;
 use App\Models\BlockedUser;
 use App\Models\GuestIdentity;
@@ -53,6 +54,7 @@ class GuestChatController extends Controller
         $token = Str::random(64);
         $guest->sessions()->create(['token_hash' => hash('sha256', $token), 'expires_at' => now()->addDays(30)]);
         $conversation = $guest->conversations()->create(['uuid' => (string) Str::uuid(), 'status' => 'open', 'started_at' => now()]);
+        ConversationStarted::dispatch($conversation->load('guestIdentity'));
 
         return redirect()->route('chat')->withCookie(cookie('sukaasih_guest', $token, 60 * 24 * 30, '/', null, $request->isSecure() || app()->isProduction(), true, false, 'lax'));
     }

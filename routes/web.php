@@ -16,6 +16,8 @@ Route::post('/chat/send', [GuestChatController::class, 'send'])->name('chat.send
 Route::get('/agent/inbox', [AgentChatController::class, 'index'])->middleware('auth')->name('agent.inbox');
 Route::get('/agent/conversations/{uuid}', [AgentChatController::class, 'show'])->middleware('auth')->name('agent.conversation');
 Route::post('/agent/conversations/{uuid}/send', [AgentChatController::class, 'send'])->middleware('auth')->name('agent.send');
+Route::post('/agent/conversations/{uuid}/schedule', [AgentChatController::class, 'schedule'])->middleware('auth')->name('agent.schedule');
+Route::delete('/agent/scheduled-messages/{scheduledMessage}', [AgentChatController::class, 'cancelScheduled'])->middleware('auth')->name('agent.scheduled-messages.cancel');
 Route::post('/agent/conversations/{uuid}/close', [AgentChatController::class, 'close'])->middleware('auth')->name('agent.close');
 Route::post('/agent/conversations/{uuid}/block', [BlockedUserController::class, 'store'])->middleware('auth')->name('agent.blocked-users.store');
 Route::get('/agent/blocked-users', [BlockedUserController::class, 'index'])->middleware('auth')->name('agent.blocked-users');

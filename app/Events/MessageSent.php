@@ -35,6 +35,7 @@ class MessageSent implements ShouldBroadcastNow, ShouldDispatchAfterCommit
             'sender_id' => $this->message->sender_id,
             'sequence' => $this->message->sequence,
             'body' => $this->message->body,
+            'scheduled_message_id' => $this->message->getAttribute('scheduled_message_id'),
             'created_at' => $this->message->created_at->toISOString()];
     }
 }

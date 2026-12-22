@@ -3,10 +3,16 @@
 use App\Models\AutoReply;
 use App\Models\BlockedUser;
 use App\Models\GuestIdentity;
+use App\Models\ScheduledMessage;
 use App\Models\User;
+use App\Jobs\SendScheduledMessage;
+use App\Events\ConversationStarted;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Artisan as ArtisanFacade;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
@@ -15,11 +21,14 @@ beforeEach(function (): void {
 });
 
 test('guest starts a chat using a normal web form', function (): void {
+    Event::fake([ConversationStarted::class]);
+
     $this->post('/chat/start', ['name' => 'Ayu', 'phone_number' => '+628123456789'])->assertRedirect('/')->assertCookie('sukaasih_guest');
 
     $this->assertDatabaseCount('guest_identities', 1);
     $this->assertDatabaseCount('conversations', 1);
     expect(DB::table('guest_sessions')->value('token_hash'))->toMatch('/^[a-f0-9]{64}$/');
+    Event::assertDispatched(ConversationStarted::class);
 });
 
 test('guest can send message and its page shows conversation', function (): void {
@@ -81,6 +90,69 @@ test('agent logs in and replies with a normal web form', function (): void {
     $this->post("/agent/conversations/{$conversation->uuid}/send", ['body' => 'Halo'])->assertRedirect('/login');
     $this->actingAs($agent)->post("/agent/conversations/{$conversation->uuid}/send", ['body' => 'Halo'])->assertRedirect(route('agent.conversation', $conversation->uuid));
     $this->assertDatabaseHas('messages', ['conversation_id' => $conversation->id, 'body' => 'Halo', 'sender_type' => 'agent']);
+});
+
+test('agent can schedule and cancel a message for an open conversation', function (): void {
+    Bus::fake();
+    $agent = User::factory()->create();
+    $guest = GuestIdentity::query()->create(['uuid' => (string) Str::uuid(), 'guest_name' => 'Ayu']);
+    $conversation = $guest->conversations()->create(['uuid' => (string) Str::uuid(), 'status' => 'open', 'started_at' => now()]);
+
+    $this->actingAs($agent)->post(route('agent.schedule', $conversation->uuid), [
+        'body' => 'Info terbaru',
+        'hours' => 0,
+        'minutes' => 5,
+        'seconds' => 0,
+    ])->assertRedirect(route('agent.conversation', $conversation->uuid));
+
+    $scheduledMessage = ScheduledMessage::query()->firstOrFail();
+    expect($scheduledMessage->body)->toBe('Info terbaru')
+        ->and($scheduledMessage->send_at->between(now()->addMinutes(4), now()->addMinutes(6)))->toBeTrue();
+    Bus::assertDispatched(SendScheduledMessage::class);
+
+    $this->actingAs($agent)->delete(route('agent.scheduled-messages.cancel', $scheduledMessage))
+        ->assertRedirect(route('agent.conversation', $conversation->uuid));
+    $this->assertDatabaseMissing('scheduled_messages', ['id' => $scheduledMessage->id]);
+});
+
+test('scheduled message job sends a message and removes its schedule', function (): void {
+    $agent = User::factory()->create();
+    $guest = GuestIdentity::query()->create(['uuid' => (string) Str::uuid(), 'guest_name' => 'Ayu']);
+    $conversation = $guest->conversations()->create(['uuid' => (string) Str::uuid(), 'status' => 'open', 'started_at' => now()]);
+    $scheduledMessage = ScheduledMessage::query()->create([
+        'conversation_id' => $conversation->id,
+        'user_id' => $agent->id,
+        'body' => 'Info terbaru',
+        'send_at' => now(),
+    ]);
+
+    (new SendScheduledMessage($scheduledMessage->id))->handle();
+
+    $this->assertDatabaseHas('messages', [
+        'conversation_id' => $conversation->id,
+        'sender_id' => $agent->id,
+        'sender_type' => 'agent',
+        'body' => 'Info terbaru',
+        'sequence' => 1,
+    ]);
+    $this->assertDatabaseMissing('scheduled_messages', ['id' => $scheduledMessage->id]);
+});
+
+test('scheduler sends a due message when its delayed queue job was not processed', function (): void {
+    $agent = User::factory()->create();
+    $guest = GuestIdentity::query()->create(['uuid' => (string) Str::uuid(), 'guest_name' => 'Ayu']);
+    $conversation = $guest->conversations()->create(['uuid' => (string) Str::uuid(), 'status' => 'open', 'started_at' => now()]);
+    $scheduledMessage = ScheduledMessage::query()->create([
+        'conversation_id' => $conversation->id,
+        'user_id' => $agent->id,
+        'body' => 'Pesan cadangan scheduler',
+        'send_at' => now()->subSecond(),
+    ]);
+
+    ArtisanFacade::call('messages:send-due-scheduled');
+
+    $this->assertDatabaseHas('messages', ['conversation_id' => $conversation->id, 'body' => 'Pesan cadangan scheduler']);
+    $this->assertDatabaseMissing('scheduled_messages', ['id' => $scheduledMessage->id]);
 });
 
 test('guest cannot send message to a different guest conversation', function (): void {

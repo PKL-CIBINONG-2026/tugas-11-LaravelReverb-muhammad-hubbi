@@ -32,16 +32,19 @@ if ($reverbPortLine -match '^REVERB_PORT="?(\d+)"?$') {
     $reverbPort = $Matches[1]
 }
 
-Write-Host 'Menjalankan Laravel, Vite, dan Reverb. Tekan Ctrl+C untuk menghentikan semuanya.' -ForegroundColor Cyan
+Write-Host 'Menjalankan Laravel, Vite, Reverb, queue worker, dan scheduler. Tekan Ctrl+C untuk menghentikan semuanya.' -ForegroundColor Cyan
 
 $processes = @()
 try {
     $processes += Start-Process -FilePath $php.Source -ArgumentList @('artisan', 'serve', '--host=127.0.0.1', '--port=8000') -WorkingDirectory $PSScriptRoot -PassThru -NoNewWindow
     $processes += Start-Process -FilePath $php.Source -ArgumentList @('artisan', 'reverb:start', '--host=127.0.0.1', "--port=$reverbPort") -WorkingDirectory $PSScriptRoot -PassThru -NoNewWindow
+    $processes += Start-Process -FilePath $php.Source -ArgumentList @('artisan', 'queue:work', '--tries=3', '--timeout=60') -WorkingDirectory $PSScriptRoot -PassThru -NoNewWindow
+    $processes += Start-Process -FilePath $php.Source -ArgumentList @('artisan', 'schedule:work') -WorkingDirectory $PSScriptRoot -PassThru -NoNewWindow
     $processes += Start-Process -FilePath $npm.Source -ArgumentList @('run', 'dev', '--', '--host', '127.0.0.1') -WorkingDirectory $PSScriptRoot -PassThru -NoNewWindow
 
     Write-Host 'Web:    http://127.0.0.1:8000' -ForegroundColor Green
     Write-Host "Reverb: ws://127.0.0.1:$reverbPort" -ForegroundColor Green
+    Write-Host 'Queue dan scheduler: aktif' -ForegroundColor Green
     Write-Host 'Jangan tutup jendela ini selama aplikasi dipakai.' -ForegroundColor Yellow
 
     while ($processes.Where({ -not $_.HasExited }).Count -eq $processes.Count) {
