@@ -31,6 +31,7 @@
                 <nav class="flex gap-1 lg:flex-col" aria-label="Navigasi dashboard">
                     <a href="{{ route('agent.inbox') }}" class="rounded-lg bg-slate-100 px-3 py-2.5 text-sm font-medium text-slate-900">Inbox</a>
                     <a href="{{ route('agent.auto-replies') }}" class="rounded-lg px-3 py-2.5 text-sm text-slate-500 hover:bg-slate-100">Auto-reply</a>
+                    <a href="{{ route('agent.blocked-users') }}" class="rounded-lg px-3 py-2.5 text-sm text-slate-500 hover:bg-slate-100">User diblokir</a>
                 </nav>
                 <section class="mt-5 overflow-hidden rounded-lg border border-slate-200">
                 <h2 class="border-b border-slate-200 px-3 py-3 text-sm font-semibold">Percakapan</h2>
@@ -49,7 +50,7 @@
             </aside>
             <section class="flex h-[calc(100vh-9rem)] min-h-[32rem] min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 @if (isset($conversation))
-                    <h2 class="border-b border-slate-200 px-5 py-4 text-lg font-semibold">Chat dengan {{ $conversation->guestIdentity->guest_name }}</h2>
+                    <h2 class="border-b border-slate-200 px-5 py-4 text-lg font-semibold">Chat dengan {{ $conversation->guestIdentity->guest_name }} · {{ $conversation->guestIdentity->phone_number }}</h2>
                     <ol id="agent-messages" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5">
                         @foreach ($conversation->messages as $message)
                             @php($isGuest = $message->sender_type === 'guest')
@@ -59,6 +60,9 @@
                         @endforeach
                     </ol>
                     @if ($conversation->status === 'open')
+                        @if ($isBlocked ?? false)
+                            <p class="border-t border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800">User ini diblokir. User tidak dapat mengirim pesan.</p>
+                        @else
                         <div class="flex flex-wrap items-end gap-3 border-t border-slate-200 p-4 sm:p-5">
                             <form method="post" action="{{ route('agent.send', $conversation->uuid) }}" class="flex min-w-48 flex-1 items-end gap-3">
                                 @csrf
@@ -74,7 +78,11 @@
                                 @csrf
                                 <button class="rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm font-medium hover:bg-slate-100">Tutup chat</button>
                             </form>
+                            @if ($conversation->guestIdentity->phone_number)
+                                <form method="post" action="{{ route('agent.blocked-users.store', $conversation->uuid) }}">@csrf<button class="rounded-lg border border-red-300 px-3.5 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50">Blokir user</button></form>
+                            @endif
                         </div>
+                        @endif
                     @else<p class="border-t border-slate-200 px-5 py-4 text-sm text-slate-500">Percakapan sudah ditutup.</p>@endif
                     <script>window.chatConversation = @json($conversation->uuid);</script>
                 @else

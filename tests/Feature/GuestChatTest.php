@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\AutoReply;
+use App\Models\BlockedUser;
 use App\Models\GuestIdentity;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -14,7 +15,7 @@ beforeEach(function (): void {
 });
 
 test('guest starts a chat using a normal web form', function (): void {
-    $this->post('/chat/start', ['name' => 'Ayu'])->assertRedirect('/')->assertCookie('sukaasih_guest');
+    $this->post('/chat/start', ['name' => 'Ayu', 'phone_number' => '+628123456789'])->assertRedirect('/')->assertCookie('sukaasih_guest');
 
     $this->assertDatabaseCount('guest_identities', 1);
     $this->assertDatabaseCount('conversations', 1);
@@ -90,4 +91,20 @@ test('guest cannot send message to a different guest conversation', function ():
     $guest->sessions()->create(['token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay()]);
 
     $this->withCookie('sukaasih_guest', $token)->post('/chat/send', ['body' => 'Halo', 'conversation' => $conversation->uuid])->assertNotFound();
+});
+
+test('blocked phone cannot start or send a chat and agent can unblock it', function (): void {
+    $agent = User::factory()->create();
+    $guest = GuestIdentity::query()->create(['uuid' => (string) Str::uuid(), 'guest_name' => 'Ayu', 'phone_number' => '+628123456789']);
+    $conversation = $guest->conversations()->create(['uuid' => (string) Str::uuid(), 'status' => 'open', 'started_at' => now()]);
+    $token = Str::random(64);
+    $guest->sessions()->create(['token_hash' => hash('sha256', $token), 'expires_at' => now()->addDay()]);
+
+    $this->actingAs($agent)->post(route('agent.blocked-users.store', $conversation->uuid))->assertRedirect(route('agent.blocked-users'));
+    $this->post('/chat/start', ['name' => 'Ayu', 'phone_number' => '+628123456789'])->assertSessionHasErrors('phone_number');
+    $this->withCookie('sukaasih_guest', $token)->post('/chat/send', ['body' => 'Halo', 'conversation' => $conversation->uuid])->assertForbidden();
+    $this->actingAs($agent)->get(route('agent.blocked-users'))->assertOk()->assertSee('+628123456789');
+    $blockedUser = BlockedUser::query()->firstOrFail();
+    $this->actingAs($agent)->delete(route('agent.blocked-users.destroy', $blockedUser))->assertRedirect(route('agent.blocked-users'));
+    $this->assertDatabaseMissing('blocked_users', ['phone_number' => '+628123456789']);
 });

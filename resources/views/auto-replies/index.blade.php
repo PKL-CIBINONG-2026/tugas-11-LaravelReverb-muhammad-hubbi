@@ -18,6 +18,7 @@
                 <nav class="flex gap-1 lg:flex-col" aria-label="Navigasi dashboard">
                     <a href="{{ route('agent.inbox') }}" class="rounded-lg px-3 py-2.5 text-sm hover:bg-slate-100">Inbox</a>
                     <a href="{{ route('agent.auto-replies') }}" aria-current="page" class="rounded-lg bg-slate-100 px-3 py-2.5 text-sm font-medium">Auto-reply</a>
+                    <a href="{{ route('agent.blocked-users') }}" class="rounded-lg px-3 py-2.5 text-sm hover:bg-slate-100">User diblokir</a>
                 </nav>
             </aside>
             <section class="space-y-5">

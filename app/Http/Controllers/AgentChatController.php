@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Events\MessageSent;
+use App\Models\BlockedUser;
 use App\Models\Conversation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class AgentChatController extends Controller
     {
         $conversation = Conversation::query()->where('uuid', $uuid)->with(['guestIdentity', 'messages'])->firstOrFail();
 
-        return view('agent-dashboard', ['conversations' => Conversation::query()->where('status', 'open')->with('guestIdentity')->latest()->get(), 'conversation' => $conversation]);
+        return view('agent-dashboard', ['conversations' => Conversation::query()->where('status', 'open')->with('guestIdentity')->latest()->get(), 'conversation' => $conversation, 'isBlocked' => $conversation->guestIdentity->phone_number !== null && BlockedUser::query()->where('phone_number', $conversation->guestIdentity->phone_number)->exists()]);
     }
 
     public function send(Request $request, string $uuid): RedirectResponse

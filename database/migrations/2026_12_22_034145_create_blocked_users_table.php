@@ -13,6 +13,8 @@ return new class extends Migration
     {
         Schema::create('blocked_users', function (Blueprint $table) {
             $table->id();
+            $table->string('phone_number', 30)->unique();
+            $table->string('guest_name', 100);
             $table->timestamps();
         });
     }

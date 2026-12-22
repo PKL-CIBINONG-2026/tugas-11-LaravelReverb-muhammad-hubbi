@@ -1,9 +1,126 @@
 import './echo';
+import intlTelInput from 'intl-tel-input/intlTelInputWithUtils';
+import 'intl-tel-input/styles';
+
+const phoneInput = document.getElementById('phone_number');
+
+if (phoneInput) {
+    const phoneError = document.getElementById('phone-number-error');
+    const phoneForm = phoneInput.form;
+    const iti = intlTelInput(phoneInput, {
+        initialCountry: 'id',
+        separateDialCode: true,
+        nationalMode: true,
+        autoPlaceholder: 'aggressive',
+        countrySearch: true,
+        validationNumberTypes: ['MOBILE', 'FIXED_LINE_OR_MOBILE'],
+    });
+    const clearError = () => {
+        phoneInput.classList.remove('border-red-500', 'focus:border-red-500', 'focus:ring-red-100');
+        phoneInput.classList.add('border-slate-300', 'focus:border-slate-500', 'focus:ring-slate-200');
+        phoneInput.removeAttribute('aria-invalid');
+        phoneInput.removeAttribute('aria-describedby');
+        phoneError.textContent = '';
+        phoneError.classList.add('hidden');
+    };
+
+    const showError = (message) => {
+        phoneInput.classList.remove('border-slate-300', 'focus:border-slate-500', 'focus:ring-slate-200');
+        phoneInput.classList.add('border-red-500', 'focus:border-red-500', 'focus:ring-red-100');
+        phoneInput.setAttribute('aria-invalid', 'true');
+        phoneInput.setAttribute('aria-describedby', 'phone-number-error');
+        phoneError.textContent = message;
+        phoneError.classList.remove('hidden');
+    };
+
+    const initialError = phoneError.textContent.trim();
+
+    if (initialError) {
+        showError(initialError);
+    }
+
+    phoneInput.addEventListener('input', () => {
+        let digits = phoneInput.value.replace(/[^0-9]/g, '');
+
+        // Nomor lokal dimasukkan setelah kode negara, jadi angka 0 tidak boleh berada di depan.
+        digits = digits.replace(/^0+/, '');
+
+        phoneInput.value = digits;
+
+        if (phoneInput.value === '') {
+            clearError();
+        } else if (iti.isValidNumber()) {
+            clearError();
+        } else {
+            showError('Nomor telepon belum lengkap atau formatnya salah untuk negara yang dipilih.');
+        }
+    });
+
+    const preventLeadingZero = (event) => {
+        if (event.data !== '0') {
+            return;
+        }
+
+        const start = phoneInput.selectionStart ?? 0;
+        const end = phoneInput.selectionEnd ?? start;
+        const nextValue = phoneInput.value.slice(0, start) + phoneInput.value.slice(end);
+
+        if (nextValue.length === 0 || start === 0) {
+            event.preventDefault();
+        }
+    };
+
+    phoneInput.addEventListener('beforeinput', preventLeadingZero);
+    phoneInput.addEventListener('keydown', (event) => {
+        if (event.key !== '0') {
+            return;
+        }
+
+        const start = phoneInput.selectionStart ?? 0;
+        const end = phoneInput.selectionEnd ?? start;
+        if (start === 0 && end === phoneInput.value.length) {
+            event.preventDefault();
+        } else if (start === 0 && end === 0) {
+            event.preventDefault();
+        }
+    });
+
+    phoneInput.addEventListener('countrychange', clearError);
+    phoneInput.addEventListener('paste', (event) => {
+        event.preventDefault();
+        const pastedDigits = (event.clipboardData?.getData('text') ?? '').replace(/[^0-9]/g, '');
+        const digits = pastedDigits.replace(/^0+/, '');
+        const start = phoneInput.selectionStart ?? phoneInput.value.length;
+        const end = phoneInput.selectionEnd ?? start;
+        phoneInput.setRangeText(digits, start, end, 'end');
+        phoneInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    phoneInput.addEventListener('countrychange', () => {
+        phoneInput.value = phoneInput.value.replace(/^0+/, '');
+    });
+    phoneForm.addEventListener('submit', (event) => {
+        if (!iti.isValidNumber()) {
+            event.preventDefault();
+            showError('Masukkan nomor telepon yang valid untuk negara yang dipilih.');
+            phoneInput.focus();
+            return;
+        }
+
+        phoneInput.value = iti.getNumber();
+    });
+}
 
 const list = document.getElementById('messages');
 
 if (window.chatConversation && list) {
     const form = list.parentElement.querySelector('form[action]');
+
+    window.Echo.channel(`conversation.${window.chatConversation}`).listen('.UserBlocked', () => {
+        form?.replaceWith(Object.assign(document.createElement('div'), {
+            className: 'border-t border-slate-200 bg-slate-50 px-5 py-4',
+            innerHTML: '<p class="text-sm font-medium text-slate-800">Chat ini tidak dapat digunakan.</p><p class="mt-1 text-sm text-slate-600">Nomor telepon Anda sedang dibatasi, jadi pesan tidak dapat dikirim.</p>',
+        }));
+    });
 
     window.Echo.channel(`conversation.${window.chatConversation}`).listen('.MessageSent', (message) => {
         if (list.querySelector(`[data-message-id="${message.id}"]`)) return;

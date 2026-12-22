@@ -17,6 +17,7 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
+        "intl-tel-input": "^29.5.13",
         "laravel-echo": "^2.6.3",
         "pusher-js": "^8.6.0"
     }

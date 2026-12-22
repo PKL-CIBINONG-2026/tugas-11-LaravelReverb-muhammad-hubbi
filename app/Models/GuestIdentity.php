@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class GuestIdentity extends Model
 {
-    protected $fillable = ['uuid', 'guest_name', 'last_seen_at'];
+    protected $fillable = ['uuid', 'guest_name', 'phone_number', 'last_seen_at'];
 
     protected function casts(): array
     {
