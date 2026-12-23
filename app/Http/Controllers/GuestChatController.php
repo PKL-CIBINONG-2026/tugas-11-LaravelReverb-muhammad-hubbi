@@ -54,7 +54,7 @@ class GuestChatController extends Controller
         }
 
         $token = Str::random(64);
-        Conversation::create([
+        $conversation = Conversation::create([
             'uuid' => (string) Str::uuid(),
             'status' => 'open',
             'started_at' => now(),
@@ -63,7 +63,13 @@ class GuestChatController extends Controller
             'phone_number' => $phoneNumber,
             'expires_at' => now()->addMinutes(15),
         ]);
-
+        $message = $conversation->messages()->create([
+            'uuid' => (string) Str::uuid(),
+            'sender_type' => 'bot',
+            'sequence' => ((int) $conversation->messages()->max('sequence')) + 1,
+            'body' =>"Halo! Terima kasih sudah menghubungi CS Sukaasih. Ada yang bisa kami bantu?"
+        ]);
+        MessageSent::dispatch($message);
         return redirect()->route('chat')->withCookie(cookie('sukaasih_guest', $token, 15, '/', null, $request->isSecure() || app()->isProduction(), true, false, 'lax'));
     }
 
@@ -82,7 +88,6 @@ class GuestChatController extends Controller
         }
 
         abort_unless($conversation->status === 'open', 403, 'Sesi chat sudah berakhir.');
-        // abort_unless($conversation, 403);
         if ($conversation->phone_number !== null && BlockedUser::query()->where('phone_number', $conversation->phone_number)->exists()) {
             return response()->view('chat-blocked', status: 403);
         }
