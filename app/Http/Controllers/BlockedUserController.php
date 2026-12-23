@@ -17,7 +17,7 @@ class BlockedUserController extends Controller
 
     public function store(string $uuid): RedirectResponse
     {
-        $conversation = Conversation::query()->firstOrFail();
+        $conversation = Conversation::query()->where('uuid', $uuid)->firstOrFail();
         abort_if(blank($conversation->phone_number), 422, 'Guest belum memiliki nomor telepon.');
 
         BlockedUser::query()->firstOrCreate(
