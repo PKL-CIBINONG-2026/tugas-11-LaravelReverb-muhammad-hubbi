@@ -6,6 +6,7 @@ use App\Models\AutoReply;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class AutoReplyController extends Controller
@@ -25,8 +26,14 @@ class AutoReplyController extends Controller
         $data = $request->validate([
             'response' => ['required', 'string', 'max:5000'],
             'keywords' => ['required', 'string', 'max:2000'],
-            'priority' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'priority' => ['required', 'integer', 'min:0', 'max:1000000', Rule::unique('auto_replies', 'priority')],
             'is_active' => ['sometimes', 'boolean'],
+        ], [
+            'priority.required' => 'Prioritas wajib diisi.',
+            'priority.integer' => 'Prioritas harus berupa angka bulat.',
+            'priority.min' => 'Prioritas tidak boleh kurang dari 0.',
+            'priority.max' => 'Prioritas tidak boleh lebih dari 1.000.000.',
+            'priority.unique' => 'Prioritas ini sudah digunakan oleh auto-reply lain. Pilih angka prioritas yang berbeda.',
         ]);
 
         DB::transaction(function () use ($data, $request): void {
@@ -46,8 +53,14 @@ class AutoReplyController extends Controller
         $data = $request->validate([
             'response' => ['required', 'string', 'max:5000'],
             'keywords' => ['required', 'string', 'max:2000'],
-            'priority' => ['required', 'integer', 'min:0', 'max:1000000'],
+            'priority' => ['required', 'integer', 'min:0', 'max:1000000', Rule::unique('auto_replies', 'priority')->ignore($autoReply->id)],
             'is_active' => ['sometimes', 'boolean'],
+        ], [
+            'priority.required' => 'Prioritas wajib diisi.',
+            'priority.integer' => 'Prioritas harus berupa angka bulat.',
+            'priority.min' => 'Prioritas tidak boleh kurang dari 0.',
+            'priority.max' => 'Prioritas tidak boleh lebih dari 1.000.000.',
+            'priority.unique' => 'Prioritas ini sudah digunakan oleh auto-reply lain. Pilih angka prioritas yang berbeda.',
         ]);
         $keywords = $this->keywordsFrom($data['keywords']);
         $duplicates = AutoReply::query()->whereHas('keywords', fn ($query) => $query->whereIn('keyword', array_column($keywords, 'keyword')))->whereKeyNot($autoReply->getKey())->exists();

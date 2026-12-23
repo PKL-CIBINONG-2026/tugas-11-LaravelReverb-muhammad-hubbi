@@ -17,3 +17,34 @@ window.Echo = new Echo({
         headers: { 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' },
     },
 });
+
+const pusherConnection = window.Echo.connector.pusher.connection;
+let connectionIndicator;
+let reconnectSyncTimer;
+
+const updateConnectionIndicator = (state) => {
+    if (!connectionIndicator) {
+        connectionIndicator = document.createElement('p');
+        connectionIndicator.id = 'realtime-connection-status';
+        connectionIndicator.setAttribute('role', 'status');
+        connectionIndicator.className = 'fixed bottom-4 right-4 z-50 rounded-lg border px-3 py-2 text-xs font-medium shadow-sm';
+        document.body.append(connectionIndicator);
+    }
+
+    if (state === 'connected') {
+        connectionIndicator.textContent = 'Realtime tersambung';
+        connectionIndicator.className = 'fixed bottom-4 right-4 z-50 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 shadow-sm';
+        window.dispatchEvent(new Event('realtime:connected'));
+        window.clearTimeout(reconnectSyncTimer);
+        reconnectSyncTimer = window.setTimeout(() => connectionIndicator?.remove(), 2500);
+        return;
+    }
+
+    connectionIndicator.textContent = state === 'connecting' || state === 'initialized'
+        ? 'Menghubungkan realtime…'
+        : 'Realtime terputus. Mencoba menyambung ulang…';
+    connectionIndicator.className = 'fixed bottom-4 right-4 z-50 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900 shadow-sm';
+};
+
+pusherConnection.bind('state_change', ({ current }) => updateConnectionIndicator(current));
+updateConnectionIndicator(pusherConnection.state);

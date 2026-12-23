@@ -114,36 +114,61 @@ const list = document.getElementById('messages');
 
 if (window.chatConversation && list) {
     const form = list.parentElement.querySelector('form[action]');
+    let lastSequence = [...list.querySelectorAll('[data-sequence]')].reduce((latest, item) => Math.max(latest, Number(item.dataset.sequence)), 0);
+    const seenMessageIds = new Set([...list.querySelectorAll('[data-message-id]')].map((item) => item.dataset.messageId));
 
-    window.Echo.channel(`conversation.${window.chatConversation}`).listen('.UserBlocked', () => {
-        form?.replaceWith(Object.assign(document.createElement('div'), {
-            className: 'border-t border-slate-200 bg-slate-50 px-5 py-4',
-            innerHTML: '<p class="text-sm font-medium text-slate-800">Chat ini tidak dapat digunakan.</p><p class="mt-1 text-sm text-slate-600">Nomor telepon Anda sedang dibatasi, jadi pesan tidak dapat dikirim.</p>',
-        }));
-    });
-
-    window.Echo.channel(`conversation.${window.chatConversation}`).listen('.MessageSent', (message) => {
-        if (list.querySelector(`[data-message-id="${message.id}"]`)) return;
-
+    const appendMessage = (message) => {
+        if (seenMessageIds.has(message.id)) return;
+        seenMessageIds.add(message.id);
         const item = document.createElement('li');
         item.dataset.messageId = message.id;
+        if (message.sequence) {
+            item.dataset.sequence = message.sequence;
+            lastSequence = Math.max(lastSequence, Number(message.sequence));
+        }
         const isBot = message.sender_type === 'bot';
-        item.className = `w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-4 py-3 text-sm ${message.sender_type === 'guest' ? 'self-end bg-amber-100' : 'self-start bg-slate-100 text-slate-800'}`;
-
+        item.className = `w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl px-4 py-3 text-sm ${message.sender_type === 'guest' ? 'self-end bg-amber-100' : (isBot ? 'self-start bg-slate-100 text-slate-800' : 'self-start bg-slate-100')}`;
         if (isBot) {
             const label = document.createElement('span');
             label.className = 'mb-1 block text-xs leading-none text-slate-500';
             label.textContent = 'Bot';
             item.append(label);
         }
-
         const body = document.createElement('span');
         body.textContent = message.body;
         item.append(body);
-
         list.append(item);
         list.scrollTop = list.scrollHeight;
+    };
+
+    let syncPromise;
+    const syncGuestConversation = async () => {
+        if (syncPromise) return syncPromise;
+        const params = new URLSearchParams({ conversation: window.chatConversation, after: String(lastSequence) });
+        syncPromise = (async () => {
+            const response = await fetch(`/chat/sync?${params}`, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Gagal menyinkronkan chat.');
+            const data = await response.json();
+            data.messages.forEach(appendMessage);
+        })();
+        try {
+            await syncPromise;
+        } finally {
+            syncPromise = null;
+        }
+    };
+
+    const conversationChannel = window.Echo.channel(`conversation.${window.chatConversation}`);
+    conversationChannel.listen('.UserBlocked', () => {
+        form?.replaceWith(Object.assign(document.createElement('div'), {
+            className: 'border-t border-slate-200 bg-slate-50 px-5 py-4',
+            innerHTML: '<p class="text-sm font-medium text-slate-800">Chat ini tidak dapat digunakan.</p><p class="mt-1 text-sm text-slate-600">Nomor telepon Anda sedang dibatasi, jadi pesan tidak dapat dikirim.</p>',
+        }));
     });
+
+    conversationChannel.listen('.MessageSent', appendMessage);
+    window.addEventListener('realtime:connected', () => { syncGuestConversation().catch(console.error); });
+    window.addEventListener('online', () => { syncGuestConversation().catch(console.error); });
 
     form?.addEventListener('submit', async (event) => {
         event.preventDefault();

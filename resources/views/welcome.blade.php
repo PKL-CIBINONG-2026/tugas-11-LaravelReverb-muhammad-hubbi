@@ -64,7 +64,7 @@
                 <ol id="messages" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5 sm:p-6">
                     @foreach ($conversation->messages as $message)
                         @php($isBot = $message->sender_type === 'bot')
-                        <li data-message-id="{{ $message->uuid }}"
+                        <li data-message-id="{{ $message->uuid }}" data-sequence="{{ $message->sequence }}"
                             class="w-fit max-w-[85%] break-words rounded-xl px-4 py-3 text-sm {{ $message->sender_type === 'guest' ? 'self-end bg-amber-100' : ($isBot ? 'self-start bg-slate-100 text-slate-800' : 'self-start bg-slate-100') }}">
                             @if ($isBot)
                                 <span class="mb-1 block text-xs text-slate-500">Bot</span>
@@ -73,26 +73,19 @@
                         </li>
                     @endforeach
                 </ol>
-                @if ($isBlocked)
-                    <div class="border-t border-slate-200 bg-slate-50 px-5 py-4">
-                        <p class="text-sm font-medium text-slate-800">Chat ini tidak dapat digunakan.</p>
-                        <p class="mt-1 text-sm text-slate-600">Nomor telepon Anda sedang dibatasi, jadi pesan tidak dapat dikirim.</p>
-                    </div>
-                @else
-                    <form method="post" action="{{ route('chat.send') }}"
-                        class="flex flex-wrap items-end gap-3 border-t border-slate-200 p-4 sm:p-5">@csrf<input
-                            type="hidden" name="conversation" value="{{ $conversation->uuid }}">
-                        <div class="min-w-[12rem] flex-1"><label for="body"
-                                class="mb-1.5 block text-sm font-medium">Pesan</label><input id="body" name="body"
-                                maxlength="2000" required placeholder="Tulis pesan…"
-                                class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
-                        </div><button
-                            class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-700">Kirim</button>
-                    </form>
-                @endif
+
+                <form method="post" action="{{ route('chat.send') }}"
+                    class="flex flex-wrap items-end gap-3 border-t border-slate-200 p-4 sm:p-5">@csrf<input
+                        type="hidden" name="conversation" value="{{ $conversation->uuid }}">
+                    <div class="min-w-[12rem] flex-1"><label for="body"
+                            class="mb-1.5 block text-sm font-medium">Pesan</label><input id="body" name="body"
+                            maxlength="2000" required placeholder="Tulis pesan…"
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200">
+                    </div><button
+                        class="rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-700">Kirim</button>
+                </form>
                 <script>
                     window.chatConversation = @json($conversation->uuid);
-                    window.chatIsBlocked = @json($isBlocked);
                 </script>
             @endif
         </section>

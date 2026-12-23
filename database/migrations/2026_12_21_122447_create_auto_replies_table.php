@@ -11,9 +11,8 @@ return new class extends Migration
         Schema::create('auto_replies', function (Blueprint $table): void {
             $table->id();
             $table->text('response');
-            $table->string('match_type')->default('exact');
             $table->boolean('is_active')->default(true);
-            $table->integer('priority')->default(0);
+            $table->integer('priority')->unique();
             $table->timestamps();
         });
     }

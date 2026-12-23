@@ -46,9 +46,9 @@ test('agent can create update and delete auto reply with keywords', function ():
 
 test('auto reply keyword conflict keeps existing reply data intact', function (): void {
     $agent = User::factory()->create();
-    $first = AutoReply::query()->create(['response' => 'Pertama']);
+    $first = AutoReply::query()->create(['response' => 'Pertama', 'priority' => 10]);
     $first->keywords()->create(['keyword' => 'halo']);
-    $second = AutoReply::query()->create(['response' => 'Kedua']);
+    $second = AutoReply::query()->create(['response' => 'Kedua', 'priority' => 20]);
 
     $this->actingAs($agent)->put(route('agent.auto-replies.update', $second), [
         'response' => 'Diubah',
@@ -58,4 +58,39 @@ test('auto reply keyword conflict keeps existing reply data intact', function ()
 
     expect($second->fresh()->response)->toBe('Kedua')
         ->and($first->keywords()->pluck('keyword')->all())->toBe(['halo']);
+});
+
+test('priority must be unique when creating an auto reply', function (): void {
+    $agent = User::factory()->create();
+    AutoReply::query()->create(['response' => 'Sudah ada', 'priority' => 10]);
+
+    $this->actingAs($agent)->from(route('agent.auto-replies'))->post(route('agent.auto-replies.store'), [
+        'response' => 'Jawaban baru',
+        'keywords' => 'halo',
+        'priority' => 10,
+    ])->assertRedirect(route('agent.auto-replies'))
+        ->assertSessionHasErrors(['priority' => 'Prioritas ini sudah digunakan oleh auto-reply lain. Pilih angka prioritas yang berbeda.']);
+});
+
+test('editing an auto reply can keep its own priority but cannot use another reply priority', function (): void {
+    $agent = User::factory()->create();
+    $first = AutoReply::query()->create(['response' => 'Pertama', 'priority' => 10]);
+    $second = AutoReply::query()->create(['response' => 'Kedua', 'priority' => 20]);
+    $first->keywords()->create(['keyword' => 'pertama']);
+    $second->keywords()->create(['keyword' => 'kedua']);
+
+    $this->actingAs($agent)->put(route('agent.auto-replies.update', $first), [
+        'response' => 'Pertama diperbarui',
+        'keywords' => 'pertama',
+        'priority' => 10,
+    ])->assertRedirect(route('agent.auto-replies'));
+
+    expect($first->fresh()->priority)->toBe(10);
+
+    $this->actingAs($agent)->from(route('agent.auto-replies'))->put(route('agent.auto-replies.update', $first), [
+        'response' => 'Tidak tersimpan',
+        'keywords' => 'pertama',
+        'priority' => 20,
+    ])->assertRedirect(route('agent.auto-replies'))
+        ->assertSessionHasErrors(['priority' => 'Prioritas ini sudah digunakan oleh auto-reply lain. Pilih angka prioritas yang berbeda.']);
 });

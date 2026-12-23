@@ -17,13 +17,11 @@ class BlockedUserController extends Controller
 
     public function store(string $uuid): RedirectResponse
     {
-        $conversation = Conversation::query()->where('uuid', $uuid)->with('guestIdentity')->firstOrFail();
-        $guest = $conversation->guestIdentity;
-        abort_if(blank($guest->phone_number), 422, 'Guest belum memiliki nomor telepon.');
+        $conversation = Conversation::query()->firstOrFail();
+        abort_if(blank($conversation->phone_number), 422, 'Guest belum memiliki nomor telepon.');
 
         BlockedUser::query()->firstOrCreate(
-            ['phone_number' => $guest->phone_number],
-            ['guest_name' => $guest->guest_name],
+            ['phone_number' => $conversation->phone_number]
         );
         UserBlocked::dispatch($conversation->uuid);
 

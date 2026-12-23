@@ -12,8 +12,11 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [GuestChatController::class, 'show'])->name('chat');
 Route::post('/chat/start', [GuestChatController::class, 'start'])->name('chat.start');
 Route::post('/chat/send', [GuestChatController::class, 'send'])->name('chat.send');
+Route::get('/chat/sync', [GuestChatController::class, 'sync'])->name('chat.sync');
 
 Route::get('/agent/inbox', [AgentChatController::class, 'index'])->middleware('auth')->name('agent.inbox');
+Route::get('/agent/session-status', [AgentChatController::class, 'sessionStatus'])->middleware(['auth', 'web'])->name('agent.session-status');
+Route::get('/agent/sync', [AgentChatController::class, 'sync'])->middleware('auth')->name('agent.sync');
 Route::get('/agent/conversations/{uuid}', [AgentChatController::class, 'show'])->middleware('auth')->name('agent.conversation');
 Route::post('/agent/conversations/{uuid}/send', [AgentChatController::class, 'send'])->middleware('auth')->name('agent.send');
 Route::post('/agent/conversations/{uuid}/schedule', [AgentChatController::class, 'schedule'])->middleware('auth')->name('agent.schedule');

@@ -23,6 +23,7 @@ class AuthController extends Controller
 
         if (Auth::attempt($data)) {
             $request->session()->regenerate();
+            $request->session()->put('session_started_at', time());
 
             return redirect()->intended('/agent/inbox');
         }
