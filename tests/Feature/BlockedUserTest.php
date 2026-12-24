@@ -34,6 +34,11 @@ test('blocking a conversation blocks its guest from sending more messages', func
         ->post(route('chat.send'), ['conversation' => $conversation->uuid, 'body' => 'Masih bisa?'])
         ->assertForbidden();
 
+    $this->withUnencryptedCookie('sukaasih_guest', $token)
+        ->get(route('chat'))
+        ->assertOk()
+        ->assertDontSee('name="body"');
+
     expect(Message::query()->where('conversation_id', $conversation->id)->exists())->toBeFalse();
 });
 

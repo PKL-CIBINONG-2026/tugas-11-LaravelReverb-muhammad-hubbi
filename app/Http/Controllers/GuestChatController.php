@@ -81,7 +81,6 @@ class GuestChatController extends Controller
         $conversation = is_string($token)
             ? Conversation::query()->where('token_hash', hash('sha256', $token))->first()
             : null;
-        abort_unless($conversation, 403);
         if ($conversation->status === 'open' && $conversation->expires_at->isPast()) {
             $conversation->update(['status' => 'closed', 'closed_at' => $conversation->expires_at]);
             ConversationExpired::dispatch($conversation);
